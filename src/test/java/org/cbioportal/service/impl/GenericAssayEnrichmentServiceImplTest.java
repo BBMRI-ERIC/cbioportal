@@ -67,6 +67,9 @@ public class GenericAssayEnrichmentServiceImplTest extends BaseServiceImplTest{
 
     @Before
     public void setup() throws MolecularProfileNotFoundException {
+        // Mockito 5 no longer injects the @Spy into the @InjectMocks service; wire it explicitly
+        org.springframework.test.util.ReflectionTestUtils.setField(expressionEnrichmentServiceImpl, "expressionEnrichmentUtil", expressionEnrichmentUtil);
+
         cancerStudy.setReferenceGenome(ReferenceGenome.HOMO_SAPIENS_DEFAULT_GENOME_NAME);
         cancerStudy.setCancerStudyIdentifier(STUDY_ID);
 

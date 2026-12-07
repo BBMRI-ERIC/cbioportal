@@ -11,6 +11,12 @@
 # NOTE: the .git folder is included in the build stage, but excluded 
 # from the final image. No confidential information is exposed.
 # (see: stackoverflow.com/questions/56278325)
+# The frontend jar com.github.cbioportal:cbioportal-frontend:v6.0.17 is no longer
+# downloadable from jitpack (404). Reuse the identical v6.0.17 frontend assets from
+# the last image built with it. Override FRONTEND_IMAGE to take them from elsewhere.
+ARG FRONTEND_IMAGE=ghcr.io/bbmri-eric/cbioportal:6a0866d
+FROM ${FRONTEND_IMAGE} AS frontend
+
 FROM maven:3-eclipse-temurin-21 as build
 
 # download maven dependencies first to take advantage of docker caching
@@ -23,7 +29,8 @@ WORKDIR /cbioportal
 RUN mvn dependency:go-offline --fail-never
 
 COPY $PWD /cbioportal
-RUN mvn install package -DskipTests -q
+# -Dmdep.skip: skip unpacking the frontend jar (see FRONTEND_IMAGE above)
+RUN mvn install package -DskipTests -q -Dmdep.skip=true
 RUN mkdir -p target/dependency && (cd target/dependency; jar -xf ../*-exec.jar)
 
 FROM eclipse-temurin:21
@@ -69,6 +76,10 @@ RUN mkdir -p $PORTAL_WEB_HOME
 COPY --from=build ${DEPENDENCY}/BOOT-INF/lib                $PORTAL_WEB_HOME/lib/
 COPY --from=build ${DEPENDENCY}/META-INF                    $PORTAL_WEB_HOME/META-INF/
 COPY --from=build ${DEPENDENCY}/BOOT-INF/classes             $PORTAL_WEB_HOME/
+# frontend assets (what the cbioportal-frontend jar used to provide)
+COPY --from=frontend /cbioportal-webapp/reactapp             $PORTAL_WEB_HOME/reactapp/
+COPY --from=frontend /cbioportal-webapp/images               $PORTAL_WEB_HOME/images/
+COPY --from=frontend /cbioportal-webapp/common               $PORTAL_WEB_HOME/common/
 
 # add entrypoint
 COPY --from=build /cbioportal/docker/web-and-data/docker-entrypoint.sh /usr/local/bin/
